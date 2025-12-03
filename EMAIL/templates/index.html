@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Spam Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛡️ Email Spam Detector</h1>
+            <p>Enter your email content below to check if it's spam</p>
+        </header>
+
+        <main>
+            <div class="input-section">
+                <textarea id="emailText" placeholder="Paste your email content here..." rows="8"></textarea>
+                <button id="checkBtn" onclick="checkSpam()">Check for Spam</button>
+            </div>
+
+            <div id="result" class="result-section" style="display: none;">
+                <div class="result-card">
+                    <div id="resultIcon" class="result-icon"></div>
+                    <h2 id="resultTitle"></h2>
+                    <div class="result-details">
+                        <div class="detail-item">
+                            <span class="label">Spam Probability:</span>
+                            <span id="spamProb" class="value"></span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="label">Confidence:</span>
+                            <span id="confidence" class="value"></span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="label">Spam Score:</span>
+                            <span id="spamScore" class="value"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing email...</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function checkSpam() {
+            const emailText = document.getElementById('emailText').value.trim();
+            const resultDiv = document.getElementById('result');
+            const loadingDiv = document.getElementById('loading');
+            const checkBtn = document.getElementById('checkBtn');
+
+            if (!emailText) {
+                alert('Please enter email text to check');
+                return;
+            }
+
+            // Show loading
+            loadingDiv.style.display = 'block';
+            resultDiv.style.display = 'none';
+            checkBtn.disabled = true;
+
+            try {
+                const response = await fetch('/check_spam', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email_text: emailText })
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    alert(result.error);
+                    return;
+                }
+
+                // Display results
+                displayResult(result);
+            } catch (error) {
+                alert('Error checking email. Please try again.');
+                console.error('Error:', error);
+            } finally {
+                loadingDiv.style.display = 'none';
+                checkBtn.disabled = false;
+            }
+        }
+
+        function displayResult(result) {
+            const resultDiv = document.getElementById('result');
+            const resultIcon = document.getElementById('resultIcon');
+            const resultTitle = document.getElementById('resultTitle');
+            const spamProb = document.getElementById('spamProb');
+            const confidence = document.getElementById('confidence');
+            const spamScore = document.getElementById('spamScore');
+
+            const isSpam = result.prediction === 'spam';
+
+            // Set icon and title
+            if (isSpam) {
+                resultIcon.innerHTML = '⚠️';
+                resultTitle.textContent = 'SPAM DETECTED';
+                resultDiv.className = 'result-section spam';
+            } else {
+                resultIcon.innerHTML = '✅';
+                resultTitle.textContent = 'LEGITIMATE EMAIL';
+                resultDiv.className = 'result-section ham';
+            }
+
+            // Set values
+            spamProb.textContent = result.spam_probability + '%';
+            confidence.textContent = result.confidence + '%';
+            spamScore.textContent = result.spam_score;
+
+            resultDiv.style.display = 'block';
+        }
+
+        // Allow Enter key to submit
+        document.getElementById('emailText').addEventListener('keydown', function(event) {
+            if (event.ctrlKey && event.key === 'Enter') {
+                checkSpam();
+            }
+        });
+    </script>
+</body>
+</html>
